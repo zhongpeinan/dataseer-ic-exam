@@ -1,4 +1,5 @@
 import { NET, SRV, STO, PON, COL, primaryDomains, siteDomains, vendorDomains } from '../engine/device-domains.mjs';
+import { manufacturerBrandPredicate } from '../engine/manufacturer-brand.mjs';
 
 /** R 周回归收口后的场景钉与升格题见证（原 r20261207）。 */
 const hour = 3600000;
@@ -150,6 +151,14 @@ export function buildRWeekFixtures(ctx) {
       cleared: 0,
       occurOffsetMs: -2 * hour,
     });
+    builder.addAlarm(rack, {
+      name: '内存使用率过高',
+      severity: 3,
+      acked: 1,
+      cleared: 1,
+      occurOffsetMs: -3 * hour,
+      clearOffsetMs: -3 * hour + 60000,
+    });
 
     // 019：江州总部跨域风扇（网络 FAN 挂 Acc-SW-01，避免与 D5-029 的 Core-SW-01 FAN 反例叠车）
     builder.addComponent('EnterpriseSlot', shared.access, 'r-fan-01', {
@@ -223,6 +232,14 @@ export function buildRWeekFixtures(ctx) {
       cleared: 0,
       occurOffsetMs: -4 * hour,
     });
+    builder.addAlarm(abnSw, {
+      name: '设备离线',
+      severity: 2,
+      acked: 1,
+      cleared: 1,
+      occurOffsetMs: -5 * hour,
+      clearOffsetMs: -5 * hour + 60000,
+    });
     const abnSrv = builder.addDevice(SRV, 'abn-srv', {
       ...place,
       name: 'R-状态异常服务器-01',
@@ -236,6 +253,14 @@ export function buildRWeekFixtures(ctx) {
       acked: 1,
       cleared: 0,
       occurOffsetMs: -3 * hour,
+    });
+    builder.addAlarm(abnSrv, {
+      name: '服务器不可用',
+      severity: 2,
+      acked: 1,
+      cleared: 1,
+      occurOffsetMs: -5 * hour,
+      clearOffsetMs: -5 * hour + 60000,
     });
 
     // 032：最近 30 天紧急告警 Top5 钉人群（每台至少 1 条紧急）
@@ -504,6 +529,7 @@ export function registerPromotedRWitnesses(w, sql, volId) {
 
     // 026 — 10.136.% 机架服务器告警数量
     add(26, `SELECT a.CSN ${alarmFrom(SRV)} WHERE a.CLEARED=0 AND ${rack136}`, 1);
+    extra(26, `SELECT a.CSN ${alarmFrom(SRV)} WHERE a.CLEARED=1 AND ${rack136}`, 1);
 
     // 027 — 澄川防火墙接口 IP
     add(27, `SELECT p.ipAddress FROM EnterpriseNetworkLTP p JOIN ${NET} d ON p.refParentNE=d.id WHERE ${company} AND ${fw} AND p.ipAddress IS NOT NULL AND p.ipAddress!=''`, 1);
@@ -533,6 +559,8 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     const abnSrv = "d.unifiedStatus='2'";
     add(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=0 AND ${abnSw}`, 1, '#21-2 告警默认只算未清除');
     extra(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${SRV} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=0 AND ${abnSrv}`, 1);
+    extra(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=1 AND d.name='R-状态异常交换机-01' AND ${abnSw}`, 1);
+    extra(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${SRV} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=1 AND d.name='R-状态异常服务器-01' AND ${abnSrv}`, 1);
 
     // 031 — 网络设备正常电源数量（#21-3）
     add(31, `SELECT c.id FROM EnterpriseSlot c WHERE c.functionType='PWR' AND c.unifiedHealthStatus=1`, 1, '#21-3');
@@ -604,10 +632,11 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     extra(43, `SELECT d.id FROM ${NET} d WHERE d.name='R-离线交换机-01' AND d.unifiedStatus='1'`);
 
     // 044 — 厂商华为 × 当前未清除告警条数（协作域无 manufacturer，声明 NET/SRV/STO/PON，含 FC 子集）
+    const huaweiBrand = manufacturerBrandPredicate('d.manufacturer', 'Huawei');
     const huaweiAlarms = vendorDomains.map(t =>
-      `SELECT a.CSN ${alarmFrom(t)} WHERE d.manufacturer='华为' AND a.CLEARED=0`
+      `SELECT a.CSN ${alarmFrom(t)} WHERE ${huaweiBrand} AND a.CLEARED=0`
     ).join(' UNION ALL ');
-    add(44, `SELECT CSN FROM (${huaweiAlarms})`, 1, '#24-22 四表；协作无 manufacturer');
+    add(44, `SELECT CSN FROM (${huaweiAlarms})`, 1, '#24-22 四表；协作无 manufacturer；按归一化厂商名称识别（Manufacturer::Huawei）');
 
     // 045 — 与 Core-SW-01 相连的交换机上的告警
     const corePeers = `SELECT CASE WHEN l.aNeResId=c.id THEN l.zNeResId ELSE l.aNeResId END AS peer
