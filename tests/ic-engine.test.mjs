@@ -311,7 +311,7 @@ test('cross-domain exam witnesses resolve IDs and serials and rank the correct d
   const sql = createSqlHelpers('2026-11-25T02:00:00Z');
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
-  db.exec('CREATE TABLE T_CURRENT_ALARM (CSN INTEGER PRIMARY KEY, MEDN TEXT, MECATEGORY TEXT, TENANTID TEXT, SEVERITY INTEGER, OCCURUTC INTEGER)');
+  db.exec('CREATE TABLE T_CURRENT_ALARM (CSN INTEGER PRIMARY KEY, MEDN TEXT, MECATEGORY TEXT, TENANTID TEXT, SEVERITY INTEGER, CLEARED INTEGER DEFAULT 0, OCCURUTC INTEGER)');
   const insert = db.prepare("INSERT INTO T_CURRENT_ALARM (MEDN, MECATEGORY, TENANTID, SEVERITY, OCCURUTC) VALUES (?,?,'tenant',?,?)");
   const withinYesterday = sql.end - sql.day;
   for (const domain of primaryDomains) {

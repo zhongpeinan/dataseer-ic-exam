@@ -80,7 +80,7 @@ export default {
     w.add(d3(13), `SELECT u.id FROM (${devAvg7}) u ORDER BY u.a DESC, u.id ASC LIMIT 1 OFFSET 1`);
     const offlineSite = `SELECT u.projectId AS id, COUNT(*) AS c FROM (${primaryDomains.map(t => `SELECT d.projectId FROM ${t} d WHERE d.unifiedStatus IN ('1','3')`).join(' UNION ALL ')}) u GROUP BY u.projectId`;
     w.add(d3(14), `SELECT u.id FROM (${offlineSite}) u ORDER BY u.c DESC, u.id ASC LIMIT 1 OFFSET 1`);
-    const alarmDevCount = primaryDomains.map(t => `SELECT d.id ${alarmFrom(t)} WHERE a.SEVERITY=1 AND ${alarmWindow}`).join(' UNION ALL ');
+    const alarmDevCount = primaryDomains.map(t => `SELECT d.id ${alarmFrom(t)} WHERE a.SEVERITY=1 AND a.CLEARED=0 AND ${alarmWindow}`).join(' UNION ALL ');
     w.add(d3(15), `SELECT u.id FROM (${alarmDevCount}) u GROUP BY u.id ORDER BY COUNT(*) DESC, u.id ASC LIMIT 1 OFFSET 1`);
     if (end === todayStart) w.boundary(d3(16), "客户端当地今日零点的当天窗口为空");
     else w.add(d3(16), `SELECT k.resId FROM NetworkDeviceInterfaceKPI k JOIN ${NET} d ON k.parentId=d.id WHERE d.name='Core-SW-01' AND ${todayWindow} GROUP BY k.resId ORDER BY MAX(k.ifOutBandRate) DESC, k.resId ASC LIMIT 1 OFFSET 1`, end - todayStart < 3600000 ? 0 : 1);

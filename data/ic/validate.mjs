@@ -3,6 +3,7 @@ import { alarmDeviceMatch } from './engine/sql-helpers.mjs';
 import { NET, SRV, STO, PON, FC, COL, primaryDomains, siteDomains, alarmMednColumns } from './engine/device-domains.mjs';
 import { alarmFields, alarmProfile, systemAlarmProfile } from './icloud-alarm-profiles.mjs';
 import { ipv4Fields, ipv6Fields, iso, quote, storageFcCommonColumns, wire } from './engine/schema.mjs';
+import { MANUFACTURER_BRAND_BY_RAW, MANUFACTURER_BRAND_FIELDS } from './engine/manufacturer-brand.mjs';
 
 function scopeSQL(dataset, alias, bindings, model) {
   return dataset.scope.map(predicate => {
@@ -66,6 +67,7 @@ const checkNames = [
   'emptyCarriers',
   'invalidTimes',
   'invalidEnums',
+  'unmappedManufacturerBrands',
   'invalidAddresses',
   'duplicateDeviceIdentifiers',
   'relations',
@@ -96,6 +98,7 @@ const checkAliases = {
   resourceroles: 'invalidResourceRoles',
   devices: 'duplicateDeviceIdentifiers',
   addresses: 'invalidAddresses',
+  manufacturerbrands: 'unmappedManufacturerBrands',
 };
 const normalizedCheckNames = new Map(checkNames.map(name => [name.toLowerCase(), name]));
 function resolveCheckName(name) {
@@ -112,6 +115,7 @@ export function hasValidationFailures(checks) {
     || (checks.emptyCarriers?.length ?? 0) > 0
     || (checks.invalidTimes?.length ?? 0) > 0
     || (checks.invalidEnums?.length ?? 0) > 0
+    || (checks.unmappedManufacturerBrands?.length ?? 0) > 0
     || (checks.invalidAddresses?.length ?? 0) > 0
     || (checks.duplicateDeviceIdentifiers?.length ?? 0) > 0
     || (checks.missingCpuSeries?.length ?? 0) > 0
@@ -171,6 +175,7 @@ export function validate(db, model, counts, {
     emptyCarriers: [],
     invalidTimes: [],
     invalidEnums: [],
+    unmappedManufacturerBrands: [],
     invalidAddresses: [],
     duplicateDeviceIdentifiers: [],
     relations: [],
@@ -197,6 +202,16 @@ export function validate(db, model, counts, {
     const invalid = db.prepare(`SELECT count(*) n FROM ${quote(table)} k LEFT JOIN ${quote(parentTable)} p ON k.${quote(key)}=p.id
       WHERE p.id IS NULL OR NOT (${predicate}) OR k.tenantId IS NOT p.tenantId OR k.projectId IS NOT p.projectId`).get().n;
     if (invalid) checks.invalidResourceRoles.push({ table, invalid });
+  }
+
+  if (enabled('unmappedManufacturerBrands')) for (const [table, column] of MANUFACTURER_BRAND_FIELDS) {
+    if (!tableEnabled(table)) continue;
+    const rows = db.prepare(`SELECT ${quote(column)} AS value, count(*) AS n FROM ${quote(table)}
+      WHERE ${quote(column)} IS NOT NULL AND ${quote(column)} <> ''
+      GROUP BY ${quote(column)} ORDER BY ${quote(column)}`).all();
+    for (const { value, n } of rows) {
+      if (!MANUFACTURER_BRAND_BY_RAW.has(value)) checks.unmappedManufacturerBrands.push({ table, column, value, rows: n });
+    }
   }
 
   if (enabled('invalidAddresses')) {

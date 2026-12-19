@@ -32,6 +32,36 @@
 
 <!-- agents：按时间倒序追加；勿删历史条目 -->
 
+### 2026-12-19 — 告警清除状态对齐 query-preferences 默认口径
+
+| 项 | 内容 |
+| --- | --- |
+| 依据 | R20261219-03 专项复核 `alarm-clearance-review.md`；query-preferences 默认「告警查询未说明时只算未清除（`CLEARED=0`）」 |
+| 范围 | 复核报告列出的 18 题，加上按全部含告警题扫见证后补查出的 9 题，共 27 题；D4-041 原本已是正确示范，未改 |
+| 默认未清除 | 报告所列 D1-011、D3-015、D4-001、D5-037、D5-041、D5-044、D6-017，以及补查出的 D1-027、D1-041、D1-043、D2-018、D4-002、D4-015、D4-016、D4-034 题面未明说含已清除，改为默认只算未清除；可澄清点、考核要点与见证 SQL 同步按 `CLEARED=0`（D1-011 补已清除诱饵对照） |
+| 题面明确含已清除 | D1-047、D2-006、D2-035、D4-003、D4-009、D4-010、D4-011、D4-027、D4-028、D4-029、D4-036 保留原有历史发生口径，题面补「含已清除」；补查出的 D1-046 题面同样补「含已清除告警」；可澄清点、考核要点同步统一；D4-041 原本已是正确示范，未改 |
+| 保留例外 | D6-013 按清除类别分组统计告警数量，需保留全部清除类别，不加 `CLEARED=0` |
+| 测试 | `tests/ic-engine.test.mjs` 的内存 `T_CURRENT_ALARM` 夹具补 `CLEARED INTEGER DEFAULT 0`，与真实表结构一致 |
+| 验收 | `npm test` 45/45；`npm run test:data` 通过；`npm run test:matrix` 5/5（579 题、133/133@UTC、保守时区敏感 76）；`npm run test:matrix:fast` 133/133@UTC；`IC_MATRIX_SENSITIVE_MODE=target npm run test:matrix` 5/5（目标级 10） |
+
+### 2026-12-19 — 厂商识别统一为归一化厂商名称（含数据构造）
+
+| 项 | 内容 |
+| --- | --- |
+| 依据 | 用户确认口径：厂商按归一化厂商名称（`manufacturer_brand` / `Manufacturer::Huawei`）识别，题面 Huawei / 华为须主动转成归一化名再匹配，不得按字面匹配 |
+| 题目口径 | D1-011、D2-029、D2-038、D5-043 可澄清点、考核要点、错误做法统一为归一化厂商名称识别；补 `manufacturer_brand` 与 `Manufacturer::Huawei` / 「华为」；D2-029 一并纳入 |
+| 模型映射 | lab-ontology `icloud_model/src/typed/manufacturer.telora` 的 `manufacturer_domain` 补中文别名（华为、新华三、锐捷、思科、中兴、博科、戴尔、浪潮、联想、日立、三星、SK海力士、美光、希捷、西部数据、中际旭创、光迅科技、AMD、海光等），新增 `Accelink` 枚举覆盖光迅科技；重建 `dist/ic-model.wasm`，`manufacturer-brand.mjs` 断言 118 个品牌、186 个原始值 |
+| 生成后校验 | exam 新增 `data/ic/engine/manufacturer-brand.mjs`（与映射对齐的 raw→brand 表）及 `validate.mjs` 的 `unmappedManufacturerBrands` 检查；非空 manufacturer 原值无映射即报告，`tests/icloud-data.test.mjs` 覆盖未映射原值的拒绝 |
+| 说明 | 保留 exam 原始中文厂商值；保留 `HUAWEI` / `HPE` 等已映射英文原值；未改 `generation-contract.json` |
+
+### 2026-12-19 — D5-040 按「设备」默认五域口径改齐
+
+| 项 | 内容 |
+| --- | --- |
+| 依据 | 用户确认：题面只说「设备」未限定设备类型时，默认按五域设备算（网络、服务器、存储含 FC 交换机、光接入（PON）、协作），不含接入终端、无源分光器；不是默认网络设备 |
+| D5-040 | 可澄清点从「这次只看网络设备」改为五域设备；考核要点删除旧的「题面不预写网络设备」区别，改为五域筛选且不得收窄为网络设备；见证从仅 `NET` 改为 `primaryDomains` 五域并为四个严重级别各留一组 |
+| 对比 | D2-021 题面明确写「网络设备」；D5-040 题面只写「设备」，两者按题面范围区分 |
+
 ### 2026-12-17 — #47 补题第二轮评审修复（D6-001/D5-035 回归、时区、术语与来源清理）
 
 | 项 | 内容 |

@@ -259,8 +259,8 @@ export default {
     w.add(d1(9), resources(SRV, "d.name='D1-异常服务器-01' AND d.unifiedStatus='2'"), 1, '异常口径：口语「异常」未钉死码值，告警档 2 与离线档 1/3 须澄清或声明选择');
     w.extra(d1(9), resources(SRV, "d.unifiedStatus IN ('1','3')"));
     w.add(d1(10), 'SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.SEVERITY=1 AND a.CLEARED=0', 3);
-    w.add(d1(11), alarm(SRV, "d.manufacturer='华为'", alarmWindow), 2, '时间缺省口径：题面无时间词，默认窗口须澄清或声明（本题最近 1 天）；Huawei 本地化为华为');
-    w.extra(d1(11), alarm(SRV, "d.manufacturer='华为' AND a.CLEARED=0", alarmWindow));
+    w.add(d1(11), alarm(SRV, "d.manufacturer='华为' AND a.CLEARED=0", alarmWindow), 2, '时间缺省口径：题面无时间词，默认窗口须澄清或声明（本题最近 1 天）；告警默认只算未清除；Huawei 本地化为华为');
+    w.extra(d1(11), alarm(SRV, "d.manufacturer='华为' AND a.CLEARED=1", alarmWindow));
     w.add(d1(12), resources('EnterprisePhysicalLink', 'd.linkStatus IN (2,3)'), 2, '计数对象歧义：「异常状态链路的设备数量」数设备还是数链路须澄清；异常枚举 2/3 故障与 4 离线须声明');
     w.extra(d1(12), `SELECT u.dev FROM (SELECT l.aNeResId AS dev FROM EnterprisePhysicalLink l WHERE l.linkStatus IN (2,3) UNION SELECT l.zNeResId FROM EnterprisePhysicalLink l WHERE l.linkStatus IN (2,3)) u`, 2);
     w.add(d1(13), ports("d.name='Core-SW-01'", lastDay), 3, '聚合维度省略：按设备还是按接口、粒度未写明，须澄清或声明口径');
@@ -291,8 +291,8 @@ export default {
     w.add(d1(26), `${ifAvg('D1-接口设备-01')} HAVING AVG(k.ifInBandRate)>90`);
     w.extra(d1(26), `${ifAvg('D1-接口对照-01')} HAVING AVG(k.ifInBandRate)<=90`);
     w.extra(d1(26), `SELECT p.id FROM EnterpriseNetworkLTP p JOIN ${NET} d ON p.refParentNE=d.id WHERE d.name='D1-接口设备-01'`, 2);
-    w.add(d1(27), `SELECT a.CSN ${alarmFrom(STO)} JOIN SYS_StorageDisk c ON c.parentResId=d.id WHERE c.unifiedHealthStatus=1 AND d.name='D1-存储-01' AND a.OCCURUTC >= ${yesterdayStart} AND a.OCCURUTC < ${todayStart}`);
-    w.extra(d1(27), alarm(STO, "d.name='D1-存储-01'", `a.OCCURUTC < ${yesterdayStart}`));
+    w.add(d1(27), `SELECT a.CSN ${alarmFrom(STO)} JOIN SYS_StorageDisk c ON c.parentResId=d.id WHERE a.CLEARED=0 AND c.unifiedHealthStatus=1 AND d.name='D1-存储-01' AND a.OCCURUTC >= ${yesterdayStart} AND a.OCCURUTC < ${todayStart}`);
+    w.extra(d1(27), alarm(STO, "d.name='D1-存储-01' AND a.CLEARED=0", `a.OCCURUTC < ${yesterdayStart}`));
     w.add(d1(28), `SELECT k.resId FROM NetworkDeviceInterfaceKPI k JOIN ${NET} d ON k.parentId=d.id WHERE d.ipAddress='10.137.171.74' AND k.ifHCOutOctetsSpeed>250 AND ${lastDay}`, 3, '单位换算：2kbps=2000bps=250bytes/s，ifHCOutOctetsSpeed 为 bytes/s 量纲');
 
     // 029 能力边界。030 存储阵列剩余容量正向排名。

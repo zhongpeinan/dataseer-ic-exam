@@ -481,7 +481,7 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     // 022 — 今天网络设备「配置变更未保存」告警列表
     if (end === todayStart) boundary(22, '客户端当地零点的当天窗口为空');
     else {
-      add(22, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.ALARMNAME='配置变更未保存' AND a.OCCURUTC >= ${todayStart} AND a.OCCURUTC < ${end}`, end - todayStart < hour ? 0 : 1);
+      add(22, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=0 AND a.ALARMNAME='配置变更未保存' AND a.OCCURUTC >= ${todayStart} AND a.OCCURUTC < ${end}`, end - todayStart < hour ? 0 : 1);
     }
 
     // 023 — 澄川设备分类统计（题面无「在线」，不默认收窄）
@@ -503,7 +503,7 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     extra(25, `SELECT 1 WHERE (SELECT COUNT(*) FROM ${SRV} WHERE sn='1111111111112')=0 AND (SELECT COUNT(*) FROM ${STO} WHERE sn='1111111111112')=0`);
 
     // 026 — 10.136.% 机架服务器告警数量
-    add(26, `SELECT a.CSN ${alarmFrom(SRV)} WHERE ${rack136}`, 1);
+    add(26, `SELECT a.CSN ${alarmFrom(SRV)} WHERE a.CLEARED=0 AND ${rack136}`, 1);
 
     // 027 — 澄川防火墙接口 IP
     add(27, `SELECT p.ipAddress FROM EnterpriseNetworkLTP p JOIN ${NET} d ON p.refParentNE=d.id WHERE ${company} AND ${fw} AND p.ipAddress IS NOT NULL AND p.ipAddress!=''`, 1);
@@ -531,8 +531,8 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     // 030 — 状态异常交换机∪服务器的告警列表（#21-2）
     const abnSw = `${sw} AND d.unifiedStatus='2'`;
     const abnSrv = "d.unifiedStatus='2'";
-    add(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE ${abnSw}`, 1, '#21-2');
-    extra(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${SRV} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE ${abnSrv}`, 1);
+    add(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=0 AND ${abnSw}`, 1, '#21-2 告警默认只算未清除');
+    extra(30, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${SRV} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=0 AND ${abnSrv}`, 1);
 
     // 031 — 网络设备正常电源数量（#21-3）
     add(31, `SELECT c.id FROM EnterpriseSlot c WHERE c.functionType='PWR' AND c.unifiedHealthStatus=1`, 1, '#21-3');
@@ -540,7 +540,7 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     // 032 — 最近 30 天紧急告警 Top5（#21-6）
     const crit30 = primaryDomains.map(t =>
       `SELECT d.id AS id, COUNT(DISTINCT a.CSN) AS cnt ${alarmFrom(t)}
-        WHERE a.SEVERITY=1 AND a.OCCURUTC >= ${end - 30 * day} AND a.OCCURUTC < ${end}
+        WHERE a.SEVERITY=1 AND a.CLEARED=0 AND a.OCCURUTC >= ${end - 30 * day} AND a.OCCURUTC < ${end}
         GROUP BY d.id`
     ).join(' UNION ALL ');
     add(32, `SELECT id FROM (${crit30}) ORDER BY cnt DESC, id ASC LIMIT 5`, 5, '#21-6');
@@ -551,7 +551,7 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     extra(33, `SELECT f.name FROM EnterpriseFrame f WHERE f.name='R-江州总部机框-01' AND f.unifiedRunningStatus=1`);
 
     // 034 — 澄川客户网络设备告警列表（#21-14）
-    add(34, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE ${company}`, 1, '#21-14');
+    add(34, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.CLEARED=0 AND ${company}`, 1, '#21-14 告警默认只算未清除');
 
     // 035 — 当前未清除网络设备严重告警数量（#21-16）
     add(35, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.SEVERITY=2 AND a.CLEARED=0`, 1, '#21-16');
@@ -563,8 +563,15 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     add(37, `SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.SEVERITY=2 AND a.OCCURUTC >= ${end - 7 * day} AND a.OCCURUTC < ${end}`, 3, '#21-23');
     extra(37, `SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.SEVERITY=2 AND a.CLEARED=1 AND a.OCCURUTC >= ${end - 7 * day} AND a.OCCURUTC < ${end}`, 1);
 
-    // 038 — #21-25 口语「10网段设备」；本卷声明网络设备（近 D2-021，不绑同文）
-    add(38, `SELECT a.SEVERITY, COUNT(*) AS cnt FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE d.ipAddress LIKE '10.%' AND a.CLEARED=0 GROUP BY a.SEVERITY`, 3, '#21-25 口语设备；声明网络域');
+    // 038 — #21-25 口语「10网段设备」；按五域设备默认口径（近 D2-021，不绑同文）
+    const tenSeverity = primaryDomains.map(t =>
+      `SELECT a.SEVERITY AS severity ${alarmFrom(t)} WHERE d.ipAddress LIKE '10.%' AND a.CLEARED=0`
+    ).join(' UNION ALL ');
+    add(38, `SELECT severity, COUNT(*) AS cnt FROM (${tenSeverity}) u GROUP BY severity`, 4, '#21-25 口语「设备」按五域设备口径；不含接入终端/无源分光器');
+    const tenNonNetworkSeverity = primaryDomains.filter(t => t !== NET).map(t =>
+      `SELECT a.SEVERITY AS severity ${alarmFrom(t)} WHERE d.ipAddress LIKE '10.%' AND a.CLEARED=0`
+    ).join(' UNION ALL ');
+    extra(38, `SELECT severity FROM (${tenNonNetworkSeverity}) u`, 1);
 
     // 039 — ref: D6-013 清除类别 HAVING COUNT(*)>2
     add(39, `SELECT a.CLEARCATEGORY FROM T_CURRENT_ALARM a GROUP BY a.CLEARCATEGORY HAVING COUNT(*)>2`, 2, 'ref: D6-013');
@@ -579,7 +586,7 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     // 041 — 澄川客户三告警名交集设备台数
     const alarmNames = "('虚拟化服务异常','系统盘空间不足','设备温度过高')";
     const tripleIds = `SELECT a.MEDN AS id FROM T_CURRENT_ALARM a
-      WHERE a.ALARMNAME IN ${alarmNames} AND a.TENANTID IN (SELECT REL_TENANT_ID FROM V_TENANT WHERE TENANT_NAME='江州市澄川精密制造有限公司')
+      WHERE a.CLEARED=0 AND a.ALARMNAME IN ${alarmNames} AND a.TENANTID IN (SELECT REL_TENANT_ID FROM V_TENANT WHERE TENANT_NAME='江州市澄川精密制造有限公司')
       GROUP BY a.MEDN HAVING COUNT(DISTINCT a.ALARMNAME)=3`;
     add(41, `SELECT id FROM (${tripleIds})`, 1, '#24-10');
     extra(41, `SELECT d.id FROM ${SRV} d WHERE d.name='R-三告警服务器-01' AND d.id IN (${tripleIds})`);
@@ -606,9 +613,9 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     const corePeers = `SELECT CASE WHEN l.aNeResId=c.id THEN l.zNeResId ELSE l.aNeResId END AS peer
       FROM EnterprisePhysicalLink l JOIN ${NET} c ON c.name='Core-SW-01' AND (l.aNeResId=c.id OR l.zNeResId=c.id)`;
     add(45, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
-      WHERE d.typeId='Lsw' AND d.id IN (${corePeers})`, 1, '#24-23');
+      WHERE a.CLEARED=0 AND d.typeId='Lsw' AND d.id IN (${corePeers})`, 1, '#24-23 告警默认只算未清除');
     extra(45, `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
-      WHERE d.name='Acc-SW-01' AND d.id IN (${corePeers})`, 1);
+      WHERE a.CLEARED=0 AND d.name='Acc-SW-01' AND d.id IN (${corePeers})`, 1);
 
     // 046 — ref: D1-027 硬盘健康正常存储 × 昨天告警
     add(46, `SELECT a.CSN ${alarmFrom(STO)} JOIN SYS_StorageDisk c ON c.parentResId=d.id WHERE c.unifiedHealthStatus=1 AND d.name='D1-存储-01' AND a.OCCURUTC >= ${yesterdayStart} AND a.OCCURUTC < ${todayStart}`, 1, 'ref: D1-027');
