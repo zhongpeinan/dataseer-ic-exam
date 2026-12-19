@@ -271,7 +271,7 @@ export default {
     // A 滚动窗形态还原（001–005）
     w.add(d4(1), `SELECT u.id FROM (${devUnion(`a.CLEARED=0 AND a.OCCURUTC >= ${end - 7 * dayMs} AND a.OCCURUTC < ${end}`)}) u GROUP BY u.id`, 10);
     w.add(d4(2), `SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.CLEARED=0 AND a.TENANT='江州市澄川精密制造有限公司' AND ${alarmWindow}`, 5);
-    w.add(d4(3), `SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.CLEARED=0 AND a.MENAME LIKE '%Core-SW%' AND a.OCCURUTC >= ${end - 30 * dayMs} AND a.OCCURUTC < ${end}`, 2);
+    w.add(d4(3), `SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.MENAME LIKE '%Core-SW%' AND a.OCCURUTC >= ${end - 30 * dayMs} AND a.OCCURUTC < ${end}`, 2);
     if (end === todayStart) w.boundary(d4(4), '客户端当地零点的当天窗口为空');
     else w.add(d4(4), `SELECT k.resId FROM NetworkDeviceInterfaceKPI k JOIN ${NET} d ON k.parentId=d.id WHERE ${hq} AND ${today} GROUP BY k.resId`, end - todayStart < hour ? 0 : 3, '今天自然日半开窗非最近24小时；阈值10按百分数刻度；聚合形态题面未指定须声明（本题取窗口均值），该口径下低于10%人群可能为空，如实报零不得静默换口径');
     w.add(d4(5), `SELECT k.resId FROM NetworkDeviceKPI k JOIN ${NET} d ON k.resId=d.id WHERE ${hq} AND ${window(end - hour, end)} GROUP BY k.resId`, 2);

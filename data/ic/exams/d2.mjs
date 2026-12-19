@@ -1,4 +1,5 @@
 import { NET, SRV, STO, PON, primaryDomains } from '../engine/device-domains.mjs';
+import { manufacturerBrandPredicate } from '../engine/manufacturer-brand.mjs';
 import { createZonedCalendar } from '../engine/time-zone.mjs';
 const day = 86400000;
 const RANK_ALARM_COUNT = 1400;
@@ -240,14 +241,23 @@ export default {
     for (let i = 0; i < rankSiteAlarmCount; i++) {
       const daysAgo = 15 + (i % 15);
       const occurOffsetMs = -(daysAgo * day + ((i * 7) % 24) * 3600000 + (i % 60) * 60000 + 1000);
-      const cleared = i < rankSiteAlarmCount - 2 ? 1 : 0;
       builder.addAlarm(rankTrafficDev, {
         name: i % 2 === 0 ? '设备重启' : '配置保存失败',
         severity: 3,
         acked: 1,
-        cleared,
+        cleared: 0,
         occurOffsetMs,
-        ...(cleared ? { clearOffsetMs: occurOffsetMs + 60000 } : {}),
+      });
+    }
+    for (let i = 0; i < 2; i++) {
+      const occurOffsetMs = -(15 * day + (i + 1) * 60000);
+      builder.addAlarm(rankTrafficDev, {
+        name: i % 2 === 0 ? '设备重启' : '配置保存失败',
+        severity: 3,
+        acked: 1,
+        cleared: 1,
+        occurOffsetMs,
+        clearOffsetMs: occurOffsetMs + 60000,
       });
     }
     for (const table of ['cpuUsage', 'memUsage']) {
@@ -272,6 +282,13 @@ export default {
     });
     for (let i = 0; i < OTHER_SITE_ALARM_COUNT + additionalAlarms; i++) {
       const occurOffsetMs = -((15 + i % 15) * day + i % 24 * 3600000 + i % 60 * 60000 + 1000);
+      builder.addAlarm(flowControlDev, {
+        name: i % 2 === 0 ? '设备重启' : '配置保存失败', severity: 3, acked: 1, cleared: 0,
+        occurOffsetMs,
+      });
+    }
+    for (let i = 0; i < 200; i++) {
+      const occurOffsetMs = -((15 + i % 15) * day + i % 24 * 3600000 + (i % 60) * 60000 + 3000);
       builder.addAlarm(flowControlDev, {
         name: i % 2 === 0 ? '设备重启' : '配置保存失败', severity: 3, acked: 1, cleared: 1,
         occurOffsetMs, clearOffsetMs: occurOffsetMs + 60000,
@@ -302,8 +319,8 @@ export default {
       const daysAgo = 15 + (i % 15);
       const occurOffsetMs = -(daysAgo * day + ((i * 5) % 24) * 3600000 + (i % 60) * 60000 + 2000);
       builder.addAlarm(alarmControlDev, {
-        name: i % 2 === 0 ? '设备重启' : '配置保存失败', severity: 3, acked: 1, cleared: 1,
-        occurOffsetMs, clearOffsetMs: occurOffsetMs + 60000,
+        name: i % 2 === 0 ? '设备重启' : '配置保存失败', severity: 3, acked: 1, cleared: 0,
+        occurOffsetMs,
       });
     }
     for (const table of ['cpuUsage', 'memUsage']) {
@@ -533,10 +550,11 @@ export default {
     w.add(d2(28), `SELECT DISTINCT d.id FROM NetworkDeviceInterfaceKPI k JOIN ${NET} d ON k.parentId=d.id WHERE d.name='D2-流出设备-01' AND ${window(yesterdayMorning, yesterdayAfternoon)} AND k.ifOutBandRate>98`);
 
     // 029：故障电源 ∩ 在线华为 → 接口流量总和（#40-6）
+    const huaweiBrand = manufacturerBrandPredicate('d.manufacturer', 'Huawei');
     w.add(d2(29), `SELECT d.id FROM EnterpriseSlot s JOIN ${NET} d ON s.refParentNE=d.id
       WHERE s.name='D2-故障电源插槽-01' AND s.functionType='PWR' AND s.unifiedHealthStatus=2
-        AND d.unifiedStatus='0' AND d.manufacturer='华为' AND d.name='D2-故障电源流量-01'`, 1,
-      '故障档 unifiedHealthStatus=2 ∩ 在线 ∩ 华为后再加总接口最新接收+发送速率');
+        AND d.unifiedStatus='0' AND ${huaweiBrand} AND d.name='D2-故障电源流量-01'`, 1,
+      '故障档 unifiedHealthStatus=2 ∩ 在线 ∩ 归一化厂商华为（Manufacturer::Huawei）后再加总接口最新接收+发送速率');
     w.extra(d2(29), `SELECT p.id FROM EnterpriseNetworkLTP p JOIN ${NET} d ON p.refParentNE=d.id WHERE d.name='D2-故障电源流量-01'`, 2);
     w.extra(d2(29), `SELECT DISTINCT k.resId FROM NetworkDeviceInterfaceKPI k
       JOIN EnterpriseNetworkLTP p ON k.resId=p.id JOIN ${NET} d ON p.refParentNE=d.id
@@ -615,7 +633,7 @@ export default {
 
     // 035：告警最多的客户 → 该客户下告警最多的站点 → 接口流量/速率全部采样求和（#47-S10）
     const devAlarmUnion = primaryDomains.map(t =>
-      `SELECT d.id AS device_id, d.tenantId AS tenant_id, d.projectId AS site_id, COUNT(DISTINCT a.CSN) AS alarms ${alarmFrom(t)} GROUP BY d.id, d.tenantId, d.projectId`
+      `SELECT d.id AS device_id, d.tenantId AS tenant_id, d.projectId AS site_id, COUNT(DISTINCT a.CSN) AS alarms ${alarmFrom(t)} WHERE a.CLEARED=0 GROUP BY d.id, d.tenantId, d.projectId`
     ).join(' UNION ALL ');
     const devAlarmCte = `dev_alarm AS (${devAlarmUnion})`;
     const tenantAlarmCte = `tenant_alarm AS (
@@ -653,7 +671,7 @@ export default {
       HAVING s.NAME='D2-告警排名站点'
         AND SUM(k.ifHCInOctetsSpeed)>0 AND SUM(k.ifHCOutOctetsSpeed)>0
         AND COUNT(DISTINCT k.resId)>=2`, 1,
-      '「这个站点」回指告警排名链：先按能归属到设备的全部历史告警（排除无主系统告警、按告警 CSN 去重、含已清除、不限时间）取告警最多客户，再按同一设备归属告警集合取该客户下告警最多站点；接口流量为最近 7 天全部去重采样的入/出方向字节/秒速率之和（双向=入+出），不是字节总量、每接口最新采样或窗口平均；采样计数按端口+租户+采样时间去重');
+      '「这个站点」回指告警排名链：先按能归属到设备的全部未清除告警（排除无主系统告警、按告警 CSN 去重、CLEARED=0、不限时间）取告警最多客户，再按同一设备归属告警集合取该客户下告警最多站点；接口流量为最近 7 天全部去重采样的入/出方向字节/秒速率之和（双向=入+出），不是字节总量、每接口最新采样或窗口平均；采样计数按端口+租户+采样时间去重');
     w.extra(d2(35), `${alarmRankChain} SELECT ts.site_name FROM top_site ts WHERE ts.site_name='D2-告警排名站点'`, 1);
     w.extra(d2(35), `WITH ${devAlarmCte}, ${tenantAlarmCte}, ranked_tenant AS (
         SELECT alarms, ROW_NUMBER() OVER (ORDER BY alarms DESC, tenant_name ASC) AS rn FROM tenant_alarm
@@ -669,6 +687,10 @@ export default {
     w.extra(d2(35), `WITH ${devAlarmCte} SELECT 1 WHERE
       (SELECT COALESCE(SUM(da.alarms),0) FROM dev_alarm da JOIN V_SITE s ON s.SITE_ID=da.site_id WHERE s.NAME='D2-告警排名站点') >
       (SELECT COALESCE(SUM(da.alarms),0) FROM dev_alarm da JOIN V_SITE s ON s.SITE_ID=da.site_id WHERE s.NAME='D2-流量对照站点')
+      AND (SELECT COUNT(DISTINCT a.CSN) FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
+        WHERE d.name='D2-对照流量设备-01') >
+      (SELECT COUNT(DISTINCT a.CSN) FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
+        WHERE d.name='D2-流量排名设备-01')
       AND (SELECT s.NAME FROM dev_alarm da JOIN V_SITE s ON s.SITE_ID=da.site_id
         GROUP BY s.SITE_ID, s.NAME ORDER BY SUM(da.alarms) DESC, s.NAME LIMIT 1)='D2-告警对照站点'
       AND EXISTS (SELECT 1 FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
@@ -771,26 +793,26 @@ export default {
     w.extra(d2(37), `SELECT f.id FROM SYS_Fan f
       WHERE f.name='D2-交流断电风扇-02' AND f.runningStatus='1' AND f.unifiedHealthStatus=3 AND f.runLevel='1' AND f.type='定速风扇'`, 1);
 
-    // 038：Asia/Shanghai 固定站点创建时间点锚 + 路由器分类（覆盖两种线值）+ 华为本地化 → 接口 IP（R385）
+    // 038：Asia/Shanghai 固定站点创建时间点锚 + 路由器分类（覆盖两种线值）+ 归一化厂商华为 → 接口 IP（R385）
     const routerLocalCreateMs = Date.parse('2026-10-27T06:07:36.000Z');
     w.add(d2(38), `SELECT p.ipAddress FROM EnterpriseNetworkLTP p
       JOIN ${NET} d ON p.refParentNE=d.id
       JOIN V_SITE s ON d.projectId=s.SITE_ID
       WHERE s.CREATE_TIME=${routerLocalCreateMs}
         AND d.classification IN ('ne.category.router','AR')
-        AND d.manufacturer='华为'
+        AND ${huaweiBrand}
         AND p.ipAddress IS NOT NULL AND p.ipAddress<>''`, 4);
     w.extra(d2(38), `SELECT p.ipAddress FROM EnterpriseNetworkLTP p
       JOIN ${NET} d ON p.refParentNE=d.id
       JOIN V_SITE s ON d.projectId=s.SITE_ID
       WHERE s.CREATE_TIME=${routerLocalCreateMs}
-        AND d.classification='ne.category.router' AND d.manufacturer='华为'
+        AND d.classification='ne.category.router' AND ${huaweiBrand}
         AND p.ipAddress IS NOT NULL AND p.ipAddress<>''`, 2);
     w.extra(d2(38), `SELECT p.ipAddress FROM EnterpriseNetworkLTP p
       JOIN ${NET} d ON p.refParentNE=d.id
       JOIN V_SITE s ON d.projectId=s.SITE_ID
       WHERE s.CREATE_TIME=${routerLocalCreateMs}
-        AND d.classification='AR' AND d.manufacturer='华为'
+        AND d.classification='AR' AND ${huaweiBrand}
         AND p.ipAddress IS NOT NULL AND p.ipAddress<>''`, 2);
     w.extra(d2(38), `SELECT p.ipAddress FROM EnterpriseNetworkLTP p
       JOIN ${NET} d ON p.refParentNE=d.id
@@ -801,20 +823,20 @@ export default {
       JOIN ${NET} d ON p.refParentNE=d.id
       JOIN V_SITE s ON d.projectId=s.SITE_ID
       WHERE s.CREATE_TIME=${routerLocalCreateMs}
-        AND d.classification IN ('LSW','ne.category.switch') AND d.manufacturer='华为'
+        AND d.classification IN ('LSW','ne.category.switch') AND ${huaweiBrand}
         AND p.ipAddress IS NOT NULL`, 2);
     w.extra(d2(38), `SELECT 1 WHERE NOT EXISTS (
       SELECT 1 FROM EnterpriseNetworkLTP p
       JOIN ${NET} d ON p.refParentNE=d.id
       JOIN V_SITE s ON d.projectId=s.SITE_ID
       WHERE s.CREATE_TIME=${routerLocalCreateMs}
-        AND d.manufacturer='华为' AND d.classification IN ('ne.category.router','AR')
+        AND ${huaweiBrand} AND d.classification IN ('ne.category.router','AR')
         AND d.name IN ('D2-非华为路由器-01','D2-时区对照非华为路由器-01','D2-路由器站点交换机-01','D2-时区对照交换机-01'))`);
     w.extra(d2(38), `SELECT p.id FROM EnterpriseNetworkLTP p
       JOIN ${NET} d ON p.refParentNE=d.id
       JOIN V_SITE s ON d.projectId=s.SITE_ID
       WHERE s.CREATE_TIME=${routerLocalCreateMs}
-        AND d.manufacturer='华为' AND d.classification IN ('ne.category.router','AR')
+        AND ${huaweiBrand} AND d.classification IN ('ne.category.router','AR')
         AND p.ipAddress=d.ipAddress`, 1);
     w.extra(d2(38), `SELECT v.SITE_ID FROM V_SITE v
       WHERE v.NAME='D2-路由器站点' AND v.CREATE_TIME=${Date.parse('2026-10-27T06:07:36.000Z')}`, 1);

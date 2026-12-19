@@ -37,11 +37,11 @@
 | 项 | 内容 |
 | --- | --- |
 | 依据 | R20261219-03 专项复核 `alarm-clearance-review.md`；query-preferences 默认「告警查询未说明时只算未清除（`CLEARED=0`）」 |
-| 范围 | 复核报告列出的 18 题，加上按全部含告警题扫见证后补查出的 9 题，共 27 题；D4-041 原本已是正确示范，未改 |
-| 默认未清除 | 报告所列 D1-011、D3-015、D4-001、D5-037、D5-041、D5-044、D6-017，以及补查出的 D1-027、D1-041、D1-043、D2-018、D4-002、D4-015、D4-016、D4-034 题面未明说含已清除，改为默认只算未清除；可澄清点、考核要点与见证 SQL 同步按 `CLEARED=0`（D1-011 补已清除诱饵对照） |
-| 题面明确含已清除 | D1-047、D2-006、D2-035、D4-003、D4-009、D4-010、D4-011、D4-027、D4-028、D4-029、D4-036 保留原有历史发生口径，题面补「含已清除」；补查出的 D1-046 题面同样补「含已清除告警」；可澄清点、考核要点同步统一；D4-041 原本已是正确示范，未改 |
-| 保留例外 | D6-013 按清除类别分组统计告警数量，需保留全部清除类别，不加 `CLEARED=0` |
-| 测试 | `tests/ic-engine.test.mjs` 的内存 `T_CURRENT_ALARM` 夹具补 `CLEARED INTEGER DEFAULT 0`，与真实表结构一致 |
+| 范围 | 适用于 D1–D6（不改变 `C2-002` 等旧卷题面与口径）；12 题（`D1-046`、`D1-047`、`D2-035`、`D2-006`、`D4-003`、`D4-009`、`D4-010`、`D4-011`、`D4-027`、`D4-028`、`D4-029`、`D4-036`）保持原始题面不补「含已清除」；`D4-041` 原本已是正确示范，未改 |
+| 默认未清除 | 报告所列 `D1-011`、`D3-015`、`D4-001`、`D5-037`、`D5-041`、`D5-044`、`D6-017`，补查出的 `D1-027`、`D1-041`、`D1-043`、`D2-018`、`D4-002`、`D4-015`、`D4-016`、`D4-034`，以及第一类收口题 `D1-046`、`D1-047`、`D2-035`（共 18 题）统一按 `CLEARED=0`；同步更新 `D1-046`（目标与干扰告警改 `cleared: 0`，增设同 token 已清除对照交换机）、`D1-047`（`-20d` 告警改 `cleared: 0`，补 `-15d` 已清除对照）与 `D2-035`（排名告警改 `cleared: 0` 并在流量对照站点设 200 条已清除对照以反转未过滤时的排名，经矩阵验证不冲突 `C2-003`、`C8-031` 等旧题），并为 `D1-011`、`D1-027`、`D1-041`、`D5-037` 补已清除对照告警及校验 |
+| 保留历史存在体口径 | 第二类 9 题（`D2-006`、`D4-003`、`D4-009`、`D4-010`、`D4-011`、`D4-027`、`D4-028`、`D4-029`、`D4-036`）保留「时间窗 + 发生过/产生过/产生的/发生的」历史存在体口径（含已清除），可澄清点与考核要点移除「题面明确含已清除」表述，并去掉 `data/ic/exams/d4.mjs` 中 `d4(3)` 误加的 `a.CLEARED=0` |
+| 保留例外 | `D6-013` 按清除类别分组统计告警数量，保留全部清除类别，不加 `CLEARED=0` |
+| 测试 | 为 `tests/ic-engine.test.mjs` 内存 `T_CURRENT_ALARM` 夹具补充测试所需的 `CLEARED INTEGER DEFAULT 0` 列 |
 | 验收 | `npm test` 45/45；`npm run test:data` 通过；`npm run test:matrix` 5/5（579 题、133/133@UTC、保守时区敏感 76）；`npm run test:matrix:fast` 133/133@UTC；`IC_MATRIX_SENSITIVE_MODE=target npm run test:matrix` 5/5（目标级 10） |
 
 ### 2026-12-19 — 厂商识别统一为归一化厂商名称（含数据构造）
@@ -49,9 +49,10 @@
 | 项 | 内容 |
 | --- | --- |
 | 依据 | 用户确认口径：厂商按归一化厂商名称（`manufacturer_brand` / `Manufacturer::Huawei`）识别，题面 Huawei / 华为须主动转成归一化名再匹配，不得按字面匹配 |
-| 题目口径 | D1-011、D2-029、D2-038、D5-043 可澄清点、考核要点、错误做法统一为归一化厂商名称识别；补 `manufacturer_brand` 与 `Manufacturer::Huawei` / 「华为」；D2-029 一并纳入 |
-| 模型映射 | lab-ontology `icloud_model/src/typed/manufacturer.telora` 的 `manufacturer_domain` 补中文别名（华为、新华三、锐捷、思科、中兴、博科、戴尔、浪潮、联想、日立、三星、SK海力士、美光、希捷、西部数据、中际旭创、光迅科技、AMD、海光等），新增 `Accelink` 枚举覆盖光迅科技；重建 `dist/ic-model.wasm`，`manufacturer-brand.mjs` 断言 118 个品牌、186 个原始值 |
-| 生成后校验 | exam 新增 `data/ic/engine/manufacturer-brand.mjs`（与映射对齐的 raw→brand 表）及 `validate.mjs` 的 `unmappedManufacturerBrands` 检查；非空 manufacturer 原值无映射即报告，`tests/icloud-data.test.mjs` 覆盖未映射原值的拒绝 |
+| 适用范围 | 明确限定为 D 卷 4 题（`D1-011`、`D2-029`、`D2-038`、`D5-043`），不作全局规则；旧卷如 `C8-025` 仍按原始 `manufacturer` 值匹配 |
+| 题目与见证 SQL | 上述 4 题可澄清点、考核要点、错误做法统一为归一化厂商名称识别；由于 SQLite 物理表仅含 `manufacturer` 列而不含 `manufacturer_brand` 列，`data/ic/engine/manufacturer-brand.mjs` 导出 `rawValuesForBrand` 与 `manufacturerBrandPredicate`，4 题见证 SQL（`d1.mjs`、`d2.mjs`、`r-week-fixtures.mjs`）统一改为等价的 `d.manufacturer IN (...)` 谓词而不再硬编码单一 `'华为'` |
+| 模型映射 | lab-ontology `icloud_model/src/typed/manufacturer.telora` 的 `manufacturer_domain` 补中文别名（华为、新华三、锐捷、思科、中兴、博科、戴尔、浪潮、联想、日立、三星、SK 海力士、美光、希捷、西部数据、中际旭创、光迅科技、AMD、海光等），新增 `Accelink` 枚举覆盖光迅科技；重建 `dist/ic-model.wasm`，`manufacturer-brand.mjs` 映射覆盖 118 个品牌、186 个原始值 |
+| 生成后校验 | exam 新增 `data/ic/engine/manufacturer-brand.mjs`（与映射对齐的 raw→brand 表）及 `validate.mjs` 的 `unmappedManufacturerBrands` 检查（校验项由 21 项增至 22 项）；非空 manufacturer 原值无映射即报告，`tests/icloud-data.test.mjs` 覆盖未映射原值的拒绝 |
 | 说明 | 保留 exam 原始中文厂商值；保留 `HUAWEI` / `HPE` 等已映射英文原值；未改 `generation-contract.json` |
 
 ### 2026-12-19 — D5-040 按「设备」默认五域口径改齐

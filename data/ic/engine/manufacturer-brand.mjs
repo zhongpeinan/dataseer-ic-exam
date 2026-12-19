@@ -1,5 +1,5 @@
 // 与 lab-ontology `icloud_model/src/typed/manufacturer.telora` 的 manufacturer_domain 映射对齐（含中文别名）。
-// 仅用于生成后校验 manufacturer_brand 的原始值都有归一化厂商品牌命中，不参与候选查询。
+// 用于生成后校验 manufacturer 原值均有归一化厂商品牌命中，并向 D 卷归一化厂商考题提供等价 SQL 谓词。
 export const MANUFACTURER_BRAND_BY_RAW = new Map([
   ["2011", "Huawei"],
   ["3onedata", "ThreeOnedata"],
@@ -209,3 +209,19 @@ export const MANUFACTURER_BRAND_FIELDS = [
   ["SYS_StorageDisk", "vendor"],
   ["FCSwitchDevice", "manufacturer"],
 ];
+
+/** 返回给定归一化厂商品牌对应的全部原始 manufacturer 值（按映射表顺序）。 */
+export function rawValuesForBrand(brand) {
+  const values = [];
+  for (const [raw, mapped] of MANUFACTURER_BRAND_BY_RAW) {
+    if (mapped === brand) values.push(raw);
+  }
+  if (values.length === 0) throw new Error(`Unknown manufacturer brand: ${brand}`);
+  return values;
+}
+
+/** 生成 SQLite 物理表上与归一化厂商品牌等价的 IN (...) 谓词。 */
+export function manufacturerBrandPredicate(column, brand) {
+  const literals = rawValuesForBrand(brand).map(value => `'${value.replaceAll("'", "''")}'`).join(',');
+  return `${column} IN (${literals})`;
+}

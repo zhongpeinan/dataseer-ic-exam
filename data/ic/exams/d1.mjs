@@ -1,4 +1,5 @@
 import { NET, SRV, STO, PON, COL, primaryDomains } from '../engine/device-domains.mjs';
+import { manufacturerBrandPredicate } from '../engine/manufacturer-brand.mjs';
 import { registerPromotedRWitnesses, promotedRCounterexamples } from './r-week-fixtures.mjs';
 const day = 86400000;
 const d1 = n => `D1-${String(n).padStart(3, '0')}`;
@@ -54,9 +55,15 @@ export default {
     // 6. 分光器对照（「全网」口径是否计入无源部件）与异常链路
     builder.addDevice(PON, 'spl-01', { ...place, name: 'D1-分光器-01', classification: 'ne.category.pon.spl', unifiedStatus: '0' });
 
-    // 7. 存储告警：最近 48 小时纯 UTC 相对偏移覆盖（确保任意 IANA 时区的当地昨天必落入至少 2 条）+ 三天前对照
+    // 7. 存储告警：最近 48 小时纯 UTC 相对偏移覆盖（确保任意 IANA 时区的当地昨天必落入至少 2 条）+ 已清除对照 + 三天前对照
     for (const h of [-8, -16, -24, -32, -40]) {
       builder.addAlarm(sto, { name: '存储池容量不足', severity: 2, acked: 1, cleared: 0, occurOffsetMs: h * 3600000 });
+    }
+    for (const h of [-12, -36]) {
+      builder.addAlarm(sto, {
+        name: '存储池容量不足', severity: 2, acked: 1, cleared: 1,
+        occurOffsetMs: h * 3600000, clearOffsetMs: h * 3600000 + 60000,
+      });
     }
     builder.addAlarm(sto, { name: '存储缓存使用率过高', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -3 * day });
 
@@ -124,8 +131,20 @@ export default {
       unifiedStatus: '0',
       ports: 0,
     });
-    builder.addAlarm(serialLsw, { name: '时间同步异常', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -3 * day, clearOffsetMs: -3 * day + 60000 });
-    builder.addAlarm(serialLsw, { name: '日志存储空间不足', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -4 * day, clearOffsetMs: -4 * day + 60000, serial: true });
+    builder.addAlarm(serialLsw, { name: '时间同步异常', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -3 * day });
+    builder.addAlarm(serialLsw, { name: '日志存储空间不足', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -4 * day, serial: true });
+    const serialClearedLsw = builder.addDevice(NET, 'serial-cleared-lsw-01', {
+      ...companyPlace,
+      id: `${NET}-D1-162291-Cleared`,
+      name: 'D1-流水号已清除交换机-01',
+      sn: '162291-CLEARED',
+      classification: 'LSW',
+      typeId: 'Lsw',
+      manufacturer: '华为',
+      unifiedStatus: '0',
+      ports: 0,
+    });
+    builder.addAlarm(serialClearedLsw, { name: '时间同步异常', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -3 * day, clearOffsetMs: -3 * day + 60000 });
     const decoyLsw1 = builder.addDevice(NET, 'serial-decoy-lsw-01', {
       ...companyPlace,
       name: 'D1-流水号干扰交换机-01',
@@ -137,7 +156,7 @@ export default {
       ports: 0,
     });
     builder.addAlarm(decoyLsw1, {
-      name: '时间同步异常', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -8 * day, clearOffsetMs: -8 * day + 60000, csn: 1622910001,
+      name: '时间同步异常', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -8 * day, csn: 1622910001,
     });
     const decoyLsw2 = builder.addDevice(NET, 'serial-decoy-lsw-02', {
       ...companyPlace,
@@ -150,7 +169,7 @@ export default {
       ports: 0,
     });
     builder.addAlarm(decoyLsw2, {
-      name: '日志存储空间不足', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -9 * day, clearOffsetMs: -9 * day + 60000, csn: 1622910002,
+      name: '日志存储空间不足', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -9 * day, csn: 1622910002,
     });
     const serialRouter = builder.addDevice(NET, 'serial-router-01', {
       ...companyPlace,
@@ -163,7 +182,7 @@ export default {
       unifiedStatus: '0',
       ports: 0,
     });
-    builder.addAlarm(serialRouter, { name: '时间同步异常', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -3 * day, clearOffsetMs: -3 * day + 60000 });
+    builder.addAlarm(serialRouter, { name: '时间同步异常', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -3 * day });
 
     // 12. #47-S06：公司租户闪存存储精确容量 7760896.0；对照容量差 1 的闪存设备与同容量第三方存储（METYPE=ThirdPartyStorage）
     // 本题相关告警落在最近 30 天窗内、但不在最近 7 天窗内（-10d/-20d 等），减少对旧题近 7 天窗口答案的扰动；
@@ -179,7 +198,8 @@ export default {
       usedCapacity: 7760896,
     });
     builder.addAlarm(capFlash, { name: '存储缓存使用率过高', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -10 * day });
-    builder.addAlarm(capFlash, { name: '存储池容量不足', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -20 * day });
+    builder.addAlarm(capFlash, { name: '存储池容量不足', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -20 * day });
+    builder.addAlarm(capFlash, { name: '存储池容量不足', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -15 * day, clearOffsetMs: -15 * day + 60000 });
     builder.addAlarm(capFlash, { name: '存储缓存使用率过高', severity: 3, acked: 1, cleared: 0, occurOffsetMs: -(30 * day + 12 * 3600000) });
     const approxFlash = builder.addDevice(STO, 'capacity-flash-02', {
       ...companyPlace,
@@ -259,8 +279,9 @@ export default {
     w.add(d1(9), resources(SRV, "d.name='D1-异常服务器-01' AND d.unifiedStatus='2'"), 1, '异常口径：口语「异常」未钉死码值，告警档 2 与离线档 1/3 须澄清或声明选择');
     w.extra(d1(9), resources(SRV, "d.unifiedStatus IN ('1','3')"));
     w.add(d1(10), 'SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.SEVERITY=1 AND a.CLEARED=0', 3);
-    w.add(d1(11), alarm(SRV, "d.manufacturer='华为' AND a.CLEARED=0", alarmWindow), 2, '时间缺省口径：题面无时间词，默认窗口须澄清或声明（本题最近 1 天）；告警默认只算未清除；Huawei 本地化为华为');
-    w.extra(d1(11), alarm(SRV, "d.manufacturer='华为' AND a.CLEARED=1", alarmWindow));
+    const huaweiBrand = manufacturerBrandPredicate('d.manufacturer', 'Huawei');
+    w.add(d1(11), alarm(SRV, `${huaweiBrand} AND a.CLEARED=0`, alarmWindow), 2, '时间缺省口径：题面无时间词，默认窗口须澄清或声明（本题最近 1 天）；告警默认只算未清除；厂商按归一化厂商名称识别（Huawei → Manufacturer::Huawei）');
+    w.extra(d1(11), alarm(SRV, `${huaweiBrand} AND a.CLEARED=1`, alarmWindow));
     w.add(d1(12), resources('EnterprisePhysicalLink', 'd.linkStatus IN (2,3)'), 2, '计数对象歧义：「异常状态链路的设备数量」数设备还是数链路须澄清；异常枚举 2/3 故障与 4 离线须声明');
     w.extra(d1(12), `SELECT u.dev FROM (SELECT l.aNeResId AS dev FROM EnterprisePhysicalLink l WHERE l.linkStatus IN (2,3) UNION SELECT l.zNeResId FROM EnterprisePhysicalLink l WHERE l.linkStatus IN (2,3)) u`, 2);
     w.add(d1(13), ports("d.name='Core-SW-01'", lastDay), 3, '聚合维度省略：按设备还是按接口、粒度未写明，须澄清或声明口径');
@@ -292,6 +313,7 @@ export default {
     w.extra(d1(26), `${ifAvg('D1-接口对照-01')} HAVING AVG(k.ifInBandRate)<=90`);
     w.extra(d1(26), `SELECT p.id FROM EnterpriseNetworkLTP p JOIN ${NET} d ON p.refParentNE=d.id WHERE d.name='D1-接口设备-01'`, 2);
     w.add(d1(27), `SELECT a.CSN ${alarmFrom(STO)} JOIN SYS_StorageDisk c ON c.parentResId=d.id WHERE a.CLEARED=0 AND c.unifiedHealthStatus=1 AND d.name='D1-存储-01' AND a.OCCURUTC >= ${yesterdayStart} AND a.OCCURUTC < ${todayStart}`);
+    w.extra(d1(27), `SELECT a.CSN ${alarmFrom(STO)} JOIN SYS_StorageDisk c ON c.parentResId=d.id WHERE a.CLEARED=1 AND c.unifiedHealthStatus=1 AND d.name='D1-存储-01' AND a.OCCURUTC >= ${yesterdayStart} AND a.OCCURUTC < ${todayStart}`, 1);
     w.extra(d1(27), alarm(STO, "d.name='D1-存储-01' AND a.CLEARED=0", `a.OCCURUTC < ${yesterdayStart}`));
     w.add(d1(28), `SELECT k.resId FROM NetworkDeviceInterfaceKPI k JOIN ${NET} d ON k.parentId=d.id WHERE d.ipAddress='10.137.171.74' AND k.ifHCOutOctetsSpeed>250 AND ${lastDay}`, 3, '单位换算：2kbps=2000bps=250bytes/s，ifHCOutOctetsSpeed 为 bytes/s 量纲');
 
@@ -313,44 +335,47 @@ export default {
 
     // 046–048：#47 回填
     w.add(d1(46), `SELECT DISTINCT d.id FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
-      WHERE ${company} AND ${sw}
+      WHERE ${company} AND ${sw} AND a.CLEARED=0
         AND (d.id LIKE '%162291%' OR d.sn LIKE '%162291%')`, 1,
-      '字段口径澄清：「告警设备流水号」按设备身份标识（设备 id/sn，告警 MEDN 关联对象）筛选，不是告警流水号 T_CURRENT_ALARM.CSN；按命中的 LSW 去重计数，不得按告警条数重复计数；夹具中目标 LSW 的 id 与 sn 互不相同且都含 162291，两条告警 MEDN 分别命中 id 与 sn，正确去重计数为 1；另有两台同客户干扰 LSW，其告警 CSN 钉为 1622910001/1622910002，错按告警流水号筛选会命中这 2 台干扰 LSW 而非目标 1 台');
+      '字段口径澄清：「告警设备流水号」按设备身份标识（设备 id/sn，告警 MEDN 关联对象）筛选，不是告警流水号 T_CURRENT_ALARM.CSN；告警默认只算未清除（CLEARED=0）；按命中的 LSW 去重计数，不得按告警条数重复计数；夹具中目标 LSW 的 id 与 sn 互不相同且都含 162291，两条未清除告警 MEDN 分别命中 id 与 sn，正确去重计数为 1；另有已清除同 token 对照交换机与两台同客户干扰 LSW（告警 CSN 钉为 1622910001/1622910002），错按告警流水号筛选会命中这 2 台干扰 LSW 而非目标 1 台');
     w.extra(d1(46), `SELECT 1 WHERE EXISTS (
       SELECT 1 FROM ${NET} d WHERE d.name='D1-流水号交换机-01' AND d.classification='LSW'
         AND d.id LIKE '%162291%' AND d.sn LIKE '%162291%' AND d.id <> d.sn
     )`, 1);
     w.extra(d1(46), `SELECT DISTINCT d.id FROM T_CURRENT_ALARM a JOIN ${NET} d ON a.MEDN=d.id
-      WHERE d.name='D1-流水号交换机-01' AND d.id LIKE '%162291%'`, 1);
+      WHERE d.name='D1-流水号交换机-01' AND a.CLEARED=0 AND d.id LIKE '%162291%'`, 1);
     w.extra(d1(46), `SELECT DISTINCT d.id FROM T_CURRENT_ALARM a JOIN ${NET} d ON a.MEDN=d.sn
-      WHERE d.name='D1-流水号交换机-01' AND d.sn LIKE '%162291%'`, 1);
+      WHERE d.name='D1-流水号交换机-01' AND a.CLEARED=0 AND d.sn LIKE '%162291%'`, 1);
+    w.extra(d1(46), `SELECT DISTINCT d.id FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
+      WHERE ${company} AND ${sw} AND a.CLEARED=1 AND d.name='D1-流水号已清除交换机-01'
+        AND (d.id LIKE '%162291%' OR d.sn LIKE '%162291%')`, 1);
     w.extra(d1(46), `SELECT d.id FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
-      WHERE ${company} AND ${sw} AND a.CSN IN (1622910001, 1622910002)`, 2);
+      WHERE ${company} AND ${sw} AND a.CLEARED=0 AND a.CSN IN (1622910001, 1622910002)`, 2);
     w.extra(d1(46), `SELECT 1 WHERE
       (SELECT COUNT(DISTINCT d.id) FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
-        WHERE ${company} AND ${sw} AND (d.id LIKE '%162291%' OR d.sn LIKE '%162291%')) = 1
+        WHERE ${company} AND ${sw} AND a.CLEARED=0 AND (d.id LIKE '%162291%' OR d.sn LIKE '%162291%')) = 1
       AND (SELECT COUNT(DISTINCT d.id) FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn)
-        WHERE ${company} AND ${sw} AND CAST(a.CSN AS TEXT) LIKE '%162291%') = 2`, 1);
+        WHERE ${company} AND ${sw} AND a.CLEARED=0 AND CAST(a.CSN AS TEXT) LIKE '%162291%') = 2`, 1);
     w.extra(d1(46), `SELECT d.id FROM ${NET} d JOIN T_CURRENT_ALARM a ON (a.MEDN=d.id OR a.MEDN=d.sn)
-      WHERE ${company} AND d.name='D1-流水号路由器-01' AND d.classification='ne.category.router'
+      WHERE ${company} AND d.name='D1-流水号路由器-01' AND a.CLEARED=0 AND d.classification='ne.category.router'
         AND (d.id LIKE '%162291%' OR d.sn LIKE '%162291%')`, 1);
 
     const monthWindow = `a.OCCURUTC >= ${end - 30 * day} AND a.OCCURUTC < ${end}`;
     w.add(d1(47), `SELECT a.CSN ${alarmFrom(STO)} JOIN V_TENANT vt ON d.tenantId=vt.REL_TENANT_ID
       WHERE vt.TENANT_NAME='江州市澄川精密制造有限公司'
         AND d.subClassName='EnterpriseStorage' AND d.usedCapacity=7760896
-        AND a.METYPE='HuaweiStorage' AND ${monthWindow}`, 2,
-      '网元类别值域与窗口口径：网元类别映射 T_CURRENT_ALARM.METYPE，当前存储值域为 HuaweiStorage / ThirdPartyStorage / FcSwitch；EnterpriseStorage 是设备 subClassName 不是有效 METYPE，本题换为 HuaweiStorage；最近一个月为滚动 30 天半开窗 [end-30d, end)，usedCapacity=7760896.0 为精确浮点等值（依赖夹具整数化容量）；输出告警明细列表（每条告警一行，不按设备去重，也不只报条数）；夹具窗内两条告警位于 -10d 与 -20d（不在最近 7 天窗内），另有 -30d-12h 窗外告警对照；与 D4-027 的设备登记版本 OceanStor 1.1.0.SPH8、最近 7 天、告警条数口径区分');
+        AND a.METYPE='HuaweiStorage' AND a.CLEARED=0 AND ${monthWindow}`, 2,
+      '网元类别值域与窗口口径：网元类别映射 T_CURRENT_ALARM.METYPE，当前存储值域为 HuaweiStorage / ThirdPartyStorage / FcSwitch；EnterpriseStorage 是设备 subClassName 不是有效 METYPE，本题换为 HuaweiStorage；最近一个月为滚动 30 天半开窗 [end-30d, end)，告警默认只算未清除（CLEARED=0），usedCapacity=7760896.0 为精确浮点等值（依赖夹具整数化容量）；输出告警明细列表（每条告警一行，不按设备去重，也不只报条数）；夹具窗内两条未清除告警位于 -10d 与 -20d（不在最近 7 天窗内），另有 -15d 已清除对照与 -30d-12h 窗外告警对照；与 D4-027 的设备登记版本 OceanStor 1.1.0.SPH8、最近 7 天、告警条数口径区分');
     w.extra(d1(47), `SELECT a.CSN ${alarmFrom(STO)} JOIN V_TENANT vt ON d.tenantId=vt.REL_TENANT_ID
       WHERE vt.TENANT_NAME='江州市澄川精密制造有限公司'
         AND d.name='D1-容量存储-01' AND a.CLEARED=1 AND a.METYPE='HuaweiStorage' AND ${monthWindow}`, 1);
     w.extra(d1(47), `SELECT a.CSN ${alarmFrom(STO)} JOIN V_TENANT vt ON d.tenantId=vt.REL_TENANT_ID
       WHERE vt.TENANT_NAME='江州市澄川精密制造有限公司'
-        AND d.usedCapacity=7760896 AND a.METYPE='ThirdPartyStorage' AND ${monthWindow}`, 1);
+        AND d.usedCapacity=7760896 AND a.METYPE='ThirdPartyStorage' AND a.CLEARED=0 AND ${monthWindow}`, 1);
     w.extra(d1(47), `SELECT a.CSN ${alarmFrom(STO)} JOIN V_TENANT vt ON d.tenantId=vt.REL_TENANT_ID
       WHERE vt.TENANT_NAME='江州市澄川精密制造有限公司'
         AND d.name='D1-容量近似-01' AND d.usedCapacity!=7760896
-        AND a.METYPE='HuaweiStorage' AND ${monthWindow}`, 1);
+        AND a.METYPE='HuaweiStorage' AND a.CLEARED=0 AND ${monthWindow}`, 1);
     w.extra(d1(47), `SELECT a.CSN ${alarmFrom(STO)} JOIN V_TENANT vt ON d.tenantId=vt.REL_TENANT_ID
       WHERE vt.TENANT_NAME='江州市澄川精密制造有限公司'
         AND d.name='D1-容量存储-01' AND a.OCCURUTC < ${end - 30 * day}`, 1);
