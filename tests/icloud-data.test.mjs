@@ -45,6 +45,7 @@ test('物理表、字段和关联符合源目录', () => {
   assertRelationCoverage(first);
   assert.deepEqual(first.checks.emptyCarriers, []);
   assert.deepEqual(first.checks.invalidEnums, []);
+  assert.deepEqual(first.checks.unmappedManufacturerBrands, []);
   assert.deepEqual(first.checks.missingCpuSeries, []);
   assert.deepEqual(first.checks.alarmsWithoutCpuSamples, []);
   assert.ok(first.checks.unsupportedAlarmCpuResources.length > 2);
@@ -100,6 +101,14 @@ test('命名站点、地址与设备角色', () => {
   }
   const oltCount = db.prepare("SELECT count(*) n FROM EntPonElement WHERE classification='ne.category.olt'").get().n;
   assert.equal(db.prepare('SELECT count(DISTINCT resId) n FROM PonDevicePonPortKPI').get().n, oltCount * 4);
+});
+
+test('归一化厂商品牌校验能识别未映射原值', () => {
+  db.exec("UPDATE EntNetworkElementView SET manufacturer='未登记厂商-测试' WHERE rowid=1");
+  const checks = validate(db, model, first.tables);
+  assert.ok(checks.unmappedManufacturerBrands.some(item =>
+    item.table === NET && item.column === 'manufacturer' && item.value === '未登记厂商-测试'));
+  assert.equal(hasValidationFailures({ ...first.checks, unmappedManufacturerBrands: checks.unmappedManufacturerBrands }), true);
 });
 
 test('OLT 不可达比率具有独立的小时采样', () => {
