@@ -127,15 +127,16 @@ export default {
     builder.addAlarm(devices[4], { name: 'CPU 利用率过高', severity: 2, acked: 1, cleared: 0, occurOffsetMs: -6 * hour });
     builder.addAlarm(devices[5], { name: 'CPU 利用率过高', severity: 2, acked: 1, cleared: 1, occurOffsetMs: -20 * hour });
 
-    // 4. 公司租户闪存存储（version=OceanStor 1.1.0.SPH8）专属告警人群（D4-027 历史窗含已清除自足）。
-    // 挂公司租户总部站点，设备与告警均 D4 命名空间，不改共享基线告警。
+    // 4. 公司租户闪存存储（软件版本 neOsVersion=OceanStor 1.1.0.SPH8）专属告警人群（D4-027 历史窗含已清除自足）。
+    // 挂公司租户总部站点，设备与告警均 D4 命名空间，不改共享基线告警；version 保留包含匹配前缀供 A1-001 设备版本题使用。
     const flash = builder.addDevice(STO, 'flash-01', {
       tenantId: shared.company.REL_TENANT_ID,
       projectId: shared.hq.SITE_ID,
       name: 'D4-闪存存储-01',
       subClassName: 'EnterpriseStorage',
       manufacturer: '华为',
-      version: 'OceanStor 1.1.0.SPH8',
+      neOsVersion: 'OceanStor 1.1.0.SPH8',
+      version: 'OceanStor 1.1.0.SPH8.P1',
       unifiedStatus: '0',
     });
     builder.addAlarm(flash, { name: '存储缓存使用率过高', severity: 3, acked: 1, cleared: 1, occurOffsetMs: -6 * hour });
@@ -350,10 +351,12 @@ export default {
     w.add(d4(26), `SELECT k.resId FROM NetworkDeviceKPI k JOIN ${NET} d ON k.resId=d.id WHERE ${window(end - hour, end)}`, 3);
 
     // I 窗口告警 vs 当前告警（027–029）
-    const stoWhere = `${company} AND ${flash} AND d.version='OceanStor 1.1.0.SPH8'`;
+    const stoWhere = `${company} AND ${flash} AND d.neOsVersion='OceanStor 1.1.0.SPH8'`;
     const w7 = `a.OCCURUTC >= ${end - 7 * dayMs} AND a.OCCURUTC < ${end}`;
     w.add(d4(27), `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${STO} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE ${stoWhere} AND ${w7}`, 3);
     w.extra(d4(27), `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${STO} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE ${stoWhere} AND a.CLEARED=1 AND ${w7}`, 1);
+    w.extra(d4(27), `SELECT d.id FROM ${STO} d WHERE ${stoWhere} AND d.name='D4-闪存存储-01' AND d.version<>'OceanStor 1.1.0.SPH8'`, 1);
+    w.extra(d4(27), `SELECT d.id FROM ${STO} d WHERE ${company} AND ${flash} AND d.version='OceanStor 1.1.0.SPH8' AND d.neOsVersion<>'OceanStor 1.1.0.SPH8'`, 1);
     w.add(d4(28), `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.SEVERITY=2 AND ${alarmWindow}`, 3);
     w.extra(d4(28), `SELECT a.CSN FROM T_CURRENT_ALARM a JOIN ${NET} d ON (a.MEDN=d.id OR a.MEDN=d.sn) WHERE a.SEVERITY=2 AND a.CLEARED=1 AND ${alarmWindow}`, 1);
     w.add(d4(29), `SELECT a.CSN FROM T_CURRENT_ALARM a WHERE a.SEVERITY=2 AND ${w7}`, 10);

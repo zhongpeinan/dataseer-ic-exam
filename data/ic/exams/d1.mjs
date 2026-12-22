@@ -585,7 +585,7 @@ export default {
       WHERE vt.TENANT_NAME='江州市澄川精密制造有限公司'
         AND d.subClassName='EnterpriseStorage' AND d.usedCapacity=7760896
         AND a.METYPE='HuaweiStorage' AND ${monthWindow}`, 2,
-      '网元类别值域与窗口口径：网元类别映射 T_CURRENT_ALARM.METYPE，当前存储值域为 HuaweiStorage / ThirdPartyStorage / FcSwitch；EnterpriseStorage 是设备 subClassName 不是有效 METYPE，本题换为 HuaweiStorage；最近一个月为滚动 30 天半开窗 [end-30d, end)，usedCapacity=7760896.0 为精确浮点等值（依赖夹具整数化容量）；输出告警明细列表（每条告警一行，不按设备去重，也不只报条数）；夹具窗内两条告警位于 -10d 与 -20d（不在最近 7 天窗内），另有 -30d-12h 窗外告警对照；与 D4-027 的设备登记版本 OceanStor 1.1.0.SPH8、最近 7 天、告警条数口径区分');
+      '网元类别值域与窗口口径：网元类别映射 T_CURRENT_ALARM.METYPE，当前存储值域为 HuaweiStorage / ThirdPartyStorage / FcSwitch；EnterpriseStorage 是设备 subClassName 不是有效 METYPE，本题换为 HuaweiStorage；最近一个月为滚动 30 天半开窗 [end-30d, end)，usedCapacity=7760896.0 为精确浮点等值（依赖夹具整数化容量）；输出告警明细列表（每条告警一行，不按设备去重，也不只报条数）；夹具窗内两条告警位于 -10d 与 -20d（不在最近 7 天窗内），另有 -30d-12h 窗外告警对照；与 D4-027 的软件版本 neOsVersion=OceanStor 1.1.0.SPH8、最近 7 天、告警条数口径区分');
     w.extra(d1(47), `SELECT a.CSN ${alarmFrom(STO)} JOIN V_TENANT vt ON d.tenantId=vt.REL_TENANT_ID
       WHERE vt.TENANT_NAME='江州市澄川精密制造有限公司'
         AND d.name='D1-容量存储-01' AND a.CLEARED=1 AND a.METYPE='HuaweiStorage' AND ${monthWindow}`, 1);

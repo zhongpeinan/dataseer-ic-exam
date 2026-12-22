@@ -89,6 +89,9 @@ export default {
       ipAddress: '10.136.253.11',
       manufacturer: '华为',
       unifiedStatus: '0',
+      version: 'V5.0',
+      neOsVersion: 'V3.2',
+      nePatchVersion: 'SPH003',
     });
     assignNetworkIdentity(access, {
       name: 'Acc-SW-01',

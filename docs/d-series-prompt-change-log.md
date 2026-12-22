@@ -32,6 +32,20 @@
 
 <!-- agents：按时间倒序追加；勿删历史条目 -->
 
+### 2026-12-22 — 软件版本字段口径复核修复（D1-032 / D4-027）
+
+| 项 | 内容 |
+| --- | --- |
+| 原因 | lab-ontology #248 将对外字段语义修订为设备版本 `version`→`device_version`、软件版本 `neOsVersion`→`software_version`；D1-032、D4-027 题面均写「软件版本」，旧考核要点却要求 `version`，与 DARI 字段标签相反，导致按模型字段作答的考生被判错 |
+| D1-032 | 考核要点、来源与见证改取软件版本 `neOsVersion='V3.2'`，不取设备版本 `version`；删除旧口径版本可澄清点 3 条；`R-V32-OS-ONLY-01` 与 `R-V32-OTHER-01` 的链路计入，`R-V32-VERONLY-01` 与 `R-V32-OTHER-01` 的链路不计入；共享夹具改以 `neOsVersion` 见证主查询与对照链路 |
+| D4-027 | 考核要点与见证改取 `neOsVersion='OceanStor 1.1.0.SPH8'`，不取 `version`；不新增可澄清点；`D4-闪存存储-01` 设 `neOsVersion` 目标值、`version` 为包含匹配值 `OceanStor 1.1.0.SPH8.P1`（维持 A1-001 设备版本包含匹配），共享基座 `flash[0]` 作为仅有 `version` 命中的字段诱饵 |
+| D6-014 / D6-018 | lab-ontology `45b5a6a` 覆盖 PON 设备：`version`→`device_version`（设备版本）、`neOsVersion`→`software_version`（软件版本）；`D6-014` 去掉多字段歧义命题，绑定投影 `neOsVersion`（夹具 `D6-均值最高-01` 输出 `V2.8`），`D6-018` 改为投影 `neOsVersion`，`R-不可达99-OLT` 设备版本设为 `V5.0` 以区分字段 |
+| C5-005 | 软件版本取 `neOsVersion='V3.2'`、补丁版本取 `nePatchVersion='SPH003'`，不取设备版本 `version='V5.0'`；共享基座 `Core-SW-01` 显式钉定三个版本字段，见证校验取值 |
+| D5-047 / D5-035 / D5-057 / D3-025 | 字段选择本已为 `neOsVersion`，仅统一旧称「网元操作系统版本 / 设备登记版本」为「软件版本 / 设备版本」；同步见证说明与 README |
+| 文档 | 同步 D1/D3/D5/D6 与 R20261221/R20261214 中相关字段口径描述；R20261221 待复核列表移除全部版本字段题（D1-032、D4-027、D6-018、D6-014、C5-005 已收口） |
+| 验收 | `npm test`；使用当前 generation-contract / source_catalog 运行 `npm run test:data` 与 `npm run test:matrix`；D1-032、D4-027 见证在 UTC、Asia/Shanghai、Europe/London 通过 |
+| 依据 | lab-ontology #248；D1-032、D4-027 题面与 DARI 字段标签不一致复核 |
+
 ### 2026-12-21 — #245/#53/#248～#261 失败回归补 8 道 D 卷正式题（D1-049～D1-053 / D2-039 / D5-056 / D5-057）
 
 | 项 | 内容 |

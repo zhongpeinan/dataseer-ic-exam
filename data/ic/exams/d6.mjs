@@ -225,8 +225,9 @@ export default {
 
     // F 选取主体投影（014）
     w.add(d6(14), `SELECT d.id ${unreachable} WHERE d.name='D6-均值最高-01' AND ${recent(30)} GROUP BY d.id HAVING AVG(k.neContrlableRate)>=99`, 1,
-      '选取后特定属性投影：先 argmax（设备级均值降序 LIMIT 1）选出设备再投影其软件版本，输出主体是选中设备的属性不是不可达比率统计量；「设备软件版本」映射 version/neOsVersion/nePatchVersion 多字段须澄清或声明，选取统计量隐式须还原');
+      '选取后特定属性投影：先 argmax（设备级均值降序 LIMIT 1）选出设备再投影其软件版本 neOsVersion（对外 software_version），输出主体是选中设备的属性不是不可达比率统计量；不是设备版本 version 或补丁版本 nePatchVersion，选取统计量隐式须还原');
     w.extra(d6(14), `SELECT d.id FROM ${PON} d WHERE d.name='D6-均值最高-01' AND d.version!=d.neOsVersion AND d.neOsVersion!=d.nePatchVersion`, 1);
+    w.extra(d6(14), `SELECT d.neOsVersion FROM ${PON} d WHERE d.name='D6-均值最高-01' AND d.version='V3.2' AND d.neOsVersion='V2.8' AND d.nePatchVersion='SPH003'`, 1);
 
     // G #14 设备功率 Top3（015）
     const powerNames = `d.name IN ('D6-功率高-01','D6-功率中高-01','D6-功率中-01','D6-功率低-01')`;

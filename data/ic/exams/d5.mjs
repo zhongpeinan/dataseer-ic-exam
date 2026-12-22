@@ -173,7 +173,7 @@ export default {
     builder.overrideMetric(onuOutLow, 'PonDeviceOnuKPI', 'ifOutBandRate', () => 5);
 
     // 17. #43-17：江州总部 V3.2 OLT（非 MA5800、避开 10.136/10.99、不挂管理通道异常）+ OMCI 链路与 SBS/V2.8 对照
-    // R47-S08：设备登记版本 version 与网元操作系统版本 neOsVersion 分离，仅 neOsVersion=V3.2 命中
+    // R47-S08 / #248：设备版本 version 与软件版本 neOsVersion 分离，仅软件版本 neOsVersion=V3.2 命中
     const hqPlace = { tenantId: shared.hq.TENANT_ID, projectId: shared.hq.SITE_ID };
     const oltV32 = builder.addDevice(PON, 'hq-v32-olt-01', {
       ...hqPlace, name: 'D5-V32-OLT-01', classification: 'ne.category.olt', manufacturer: '华为',
@@ -429,7 +429,7 @@ export default {
     });
 
     // 25. #248 R493：软件版本为 V200R001C00SPC700 的 LSW 所在客户数量
-    //     客户 A 两台命中验证客户去重；C 仅设备登记版本命中（字段诱饵）；
+    //     客户 A 两台命中验证客户去重；C 仅设备版本命中（字段诱饵）；
     //     D 同软件版本路由器（类别诱饵）；E 同类别但软件版本不符（版本对照）
     const verSw = 'V200R001C00SPC700';
     const verCustomer = (key, name) => {
@@ -832,7 +832,7 @@ export default {
       FROM ${NET} d
       WHERE ${versionLswWhere}
       HAVING COUNT(DISTINCT d.tenantId) = 2`, 1,
-      '软件版本取网元操作系统版本 neOsVersion（对外 software_version），不是设备登记版本 version（对外 device_version）；网络交换机(LSW)覆盖 classification 的 LSW 与 ne.category.switch；按客户/租户身份去重计数，同一客户多台命中只算 1 个客户，不含无设备客户；输出客户数量单值，不按设备台数或站点数计');
+      '软件版本取 neOsVersion（对外 software_version），不是设备版本 version（对外 device_version）；网络交换机(LSW)覆盖 classification 的 LSW 与 ne.category.switch；按客户/租户身份去重计数，同一客户多台命中只算 1 个客户，不含无设备客户；输出客户数量单值，不按设备台数或站点数计');
     w.extra(d5(57), `SELECT d.id FROM ${NET} d
       WHERE d.tenantId=(SELECT REL_TENANT_ID FROM V_TENANT WHERE TENANT_NAME='D5-版本客户-A') AND ${versionLswWhere}`, 2);
     w.extra(d5(57), `SELECT t.REL_TENANT_ID FROM V_TENANT t JOIN ${NET} d ON d.tenantId=t.REL_TENANT_ID

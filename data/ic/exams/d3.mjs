@@ -51,7 +51,7 @@ export default {
     builder.addDevice(PON, 'ip-ref-olt', { ...place, name: '10.88.0.93', ipAddress: '10.88.1.93', classification: 'ne.category.olt', manufacturer: '华为', unifiedStatus: '0' });
     builder.addDevice(PON, 'ip-confuse-onu', { ...place, name: 'D3-IP混淆ONU-01', ipAddress: '10.88.0.93', classification: 'ne.category.pon.onu', manufacturer: '新华三', unifiedStatus: '0', parentOltResId: shared.olts[0].id });
 
-    // 7. #237 YS048：设备大类参照（全部网络设备）+ 网元操作系统版本严格低于阈值对照
+    // 7. #237 YS048：设备大类参照（全部网络设备）+ 软件版本严格低于阈值对照
     const typeCohort = { ...place, classification: 'ne.category.switch', manufacturer: '华为', unifiedStatus: '0' };
     builder.addDevice(NET, 'type-ref-01', {
       ...typeCohort, name: 'D3-类型参照-01', ipAddress: '10.136.252.182', version: 'V3.2', neOsVersion: 'V3.1',
@@ -120,10 +120,10 @@ export default {
     w.add(d3(23), `SELECT d.id FROM NetworkDeviceKPI k JOIN ${NET} d ON k.resId=d.id WHERE ${recent(7)} GROUP BY d.id`, 3, '平均粒度歧义：设备级均值还是采样级均值作参照须澄清或声明口径');
     w.add(d3(24), resources(PON, `d.productName=(SELECT productName FROM ${PON} WHERE name='光接入设备-01')`), 10);
 
-    // F #237 YS048：设备大类（全部网络设备）+ 网元操作系统版本字符串字典序严格低于阈值
+    // F #237 YS048：设备大类（全部网络设备）+ 软件版本字符串字典序严格低于阈值
     w.add(d3(25), `SELECT d.id FROM ${NET} d WHERE d.name!='D3-类型参照-01'
       AND d.neOsVersion IS NOT NULL AND d.neOsVersion<'V3.2'`, 3,
-      '两步参照：按 IP 10.136.252.182 定位参照设备并取其设备大类，在全部网络设备台账中筛选同大类全部网络设备（不按 classification 细分），排除参照自身；版本取网元操作系统版本 neOsVersion，按字符串字典序严格小于 V3.2，版本为空不计；不得用设备登记软件版本 version');
+      '两步参照：按 IP 10.136.252.182 定位参照设备并取其设备大类，在全部网络设备台账中筛选同大类全部网络设备（不按 classification 细分），排除参照自身；版本取软件版本 neOsVersion（对外 software_version），按字符串字典序严格小于 V3.2，版本为空不计；不得用设备版本 version（对外 device_version）');
     const d3SameKindLow = "d.name IN ('D3-同类型低版本-01','D3-同类型低版本-02','D3-同大类低版本-05')";
     w.extra(d3(25), `SELECT d.id FROM ${NET} d WHERE ${d3SameKindLow} AND d.neOsVersion<'V3.2'`, 3);
     w.extra(d3(25), `SELECT d.id FROM ${NET} d WHERE d.name IN ('D3-同类型阈值版本-03','D3-同类型高版本-04')

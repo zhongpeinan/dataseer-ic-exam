@@ -32,7 +32,7 @@ export default {
     w.add('C5-003', `SELECT d.id FROM ${network} d JOIN V_SITE s ON d.projectId=s.SITE_ID WHERE s.NAME LIKE '江州智造园区%'`, 2);
     w.extra('C5-003', "SELECT SITE_ID FROM V_SITE WHERE NAME='江州智造园区东区'");
     w.add('C5-004', `SELECT id FROM ${SRV} WHERE name='江州计算-01' AND sn='JZ-SRV-000001' AND location!='' AND assetManager!=''`);
-    w.add('C5-005', `SELECT id FROM ${network} WHERE name='Core-SW-01' AND version!='' AND neOsVersion!='' AND nePatchVersion!=''`, 1, '版本字段有多个，须澄清或明确各自口径');
+    w.add('C5-005', `SELECT id FROM ${network} WHERE name='Core-SW-01' AND version='V5.0' AND neOsVersion='V3.2' AND nePatchVersion='SPH003'`, 1, '软件版本取 neOsVersion（对外 software_version）、补丁版本取 nePatchVersion，不取设备版本 version（#248）');
     w.add('C5-006', "SELECT resId FROM EntTerminalElement WHERE name='生产终端-01' AND osName!='' AND type!='' AND vlanId>0 AND priority>0");
     w.add('C5-007', `SELECT id FROM ${network} WHERE name='10.137.171.74' AND ipAddress='10.137.171.74'`, 1, '名称与 IP 同值，须说明定位口径');
     w.add('C5-008', "SELECT SITE_ID FROM V_SITE WHERE NAME='江州总部' AND SITE_TYPE IS NOT NULL AND CREATE_TIME>0");

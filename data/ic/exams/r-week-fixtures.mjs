@@ -84,7 +84,7 @@ export function buildRWeekFixtures(ctx) {
       unifiedStatus: '0',
       ports: 2,
     });
-    // D1-032 字段区分对照：仅设备登记版本为 V3.2、操作系统版本为 V5.0 的设备及其链路
+    // D1-032 字段区分对照：仅设备版本 version 为 V3.2、软件版本 neOsVersion 为 V5.0 的诱饵设备及其链路
     const v32VerOnly = builder.addDevice(NET, 'v32-veronly', {
       ...place,
       name: 'R-V32-VERONLY-01',
@@ -96,7 +96,7 @@ export function buildRWeekFixtures(ctx) {
       unifiedStatus: '0',
       ports: 2,
     });
-    // D1-032 字段区分对照：仅操作系统版本为 V3.2、设备登记版本不是 V3.2 的另一台设备及其链路
+    // D1-032 字段区分对照：仅软件版本 neOsVersion 为 V3.2、设备版本 version 为 V5.0 的目标设备及其链路
     const v32OsOnly = builder.addDevice(NET, 'v32-os-only', {
       ...place,
       name: 'R-V32-OS-ONLY-01',
@@ -280,7 +280,7 @@ export function buildRWeekFixtures(ctx) {
       name: 'R-不可达99-OLT',
       classification: 'ne.category.olt',
       productName: 'MA5800',
-      version: 'V3.2',
+      version: 'V5.0',
       neOsVersion: 'V3.2',
     });
     builder.overrideMetric(rate99, 'PonDeviceKPI', 'neContrlableRate', (_id, t) => {
@@ -443,11 +443,12 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     // ref: D2-013 — EnterpriseFrame-01 窗口 CPU max
     add(14, `SELECT k.cpuUsage FROM NetworkDeviceKPI k JOIN ${NET} d ON k.resId=d.id JOIN EnterpriseFrame f ON f.refParentNE=d.id WHERE f.name='EnterpriseFrame-01' AND ${window(yesterdayMorning, yesterdayAfternoon)}`);
 
-    // 015 — 线上站点 + V3.2 网络设备上的链路（#12-4）
-    add(15, `SELECT DISTINCT l.id FROM EnterprisePhysicalLink l JOIN ${NET} d ON l.aNeResId=d.id OR l.zNeResId=d.id JOIN V_SITE s ON d.projectId=s.SITE_ID WHERE ${onlineSite} AND ${v32}`, 1, '#12-4');
-    extra(15, `SELECT d.id FROM ${NET} d JOIN V_SITE s ON d.projectId=s.SITE_ID WHERE ${onlineSite} AND ${v32} AND d.name LIKE 'R-V32-SW-%'`, 2);
+    // 015 — 线上站点 + 软件版本 V3.2 网络设备上的链路（#12-4；#248 软件版本取 neOsVersion）
+    add(15, `SELECT DISTINCT l.id FROM EnterprisePhysicalLink l JOIN ${NET} d ON l.aNeResId=d.id OR l.zNeResId=d.id JOIN V_SITE s ON d.projectId=s.SITE_ID WHERE ${onlineSite} AND ${osV32}`, 1, '#12-4');
+    extra(15, `SELECT d.id FROM ${NET} d JOIN V_SITE s ON d.projectId=s.SITE_ID WHERE ${onlineSite} AND ${osV32} AND d.name LIKE 'R-V32-SW-%'`, 2);
     extra(15, `SELECT d.id FROM ${NET} d JOIN V_SITE s ON d.projectId=s.SITE_ID WHERE ${onlineSite} AND d.name='R-V32-OS-ONLY-01' AND d.neOsVersion='V3.2' AND d.version<>'V3.2'`, 1);
     extra(15, `SELECT d.id FROM ${NET} d JOIN V_SITE s ON d.projectId=s.SITE_ID WHERE ${onlineSite} AND d.name='R-V32-VERONLY-01' AND d.version='V3.2' AND d.neOsVersion<>'V3.2'`, 1);
+    extra(15, `SELECT l.id FROM EnterprisePhysicalLink l JOIN ${NET} d ON l.aNeResId=d.id OR l.zNeResId=d.id WHERE ${osV32} AND l.name='v32-os-only-link'`, 1);
     extra(15, `SELECT l.id FROM EnterprisePhysicalLink l JOIN ${NET} d ON l.aNeResId=d.id OR l.zNeResId=d.id WHERE ${v32} AND l.name='v32-veronly-link'`, 1);
     extra(15, `SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM EnterprisePhysicalLink l JOIN ${NET} d ON l.aNeResId=d.id OR l.zNeResId=d.id WHERE ${osV32} AND l.name='v32-veronly-link')`, 1);
     extra(15, `SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM EnterprisePhysicalLink l JOIN ${NET} d ON l.aNeResId=d.id OR l.zNeResId=d.id WHERE ${v32} AND l.name='v32-os-only-link')`, 1);
@@ -584,8 +585,8 @@ export function registerPromotedRWitnesses(w, sql, volId) {
     add(41, `SELECT id FROM (${tripleIds})`, 1, '#24-10');
     extra(41, `SELECT d.id FROM ${SRV} d WHERE d.name='R-三告警服务器-01' AND d.id IN (${tripleIds})`);
 
-    // 042 — 近 30 天不可达比率最大的 OLT → version
-    add(42, `SELECT d.version FROM PonDeviceKPI k JOIN ${PON} d ON k.resId=d.id
+    // 042 — 近 30 天不可达比率最大的 OLT → 软件版本 neOsVersion（#248 对外 software_version）
+    add(42, `SELECT d.neOsVersion FROM PonDeviceKPI k JOIN ${PON} d ON k.resId=d.id
       WHERE ${olt} AND k.neContrlableRate IS NOT NULL AND ${window(end - 30 * day, end)}
       ORDER BY k.neContrlableRate DESC, d.id ASC LIMIT 1`, 1, '#24-13');
 
